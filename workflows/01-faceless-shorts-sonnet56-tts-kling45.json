@@ -1,0 +1,463 @@
+{
+  "name": "Faceless Shorts & TikTok Pipeline: Claude Sonnet 5.6 + ElevenLabs V4 TTS + Kling 4.5 (Kie.ai)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Kie.ai One-Key Faceless Shorts Pipeline\n1. Create a Kie.ai API key (includes **80 free starter credits**): [https://kie.ai/api-key](https://kie.ai/api-key)\n2. Create an n8n **Header Auth** credential named `Kie.ai Bearer Auth` with Name `Authorization` and Value `Bearer YOUR_KIE_API_KEY`.\n3. Uses **Claude Sonnet 5.6** ($0.80/$4.00 per 1M tokens) -> **ElevenLabs V4 Turbo TTS** ($0.028/1k chars) -> **Kling 4.5 Preview** (15s 9:16 1080p stereo video).",
+        "height": 220,
+        "width": 540
+      },
+      "id": "842082bd-9560-4c15-b415-7ea6372ce3b5",
+      "name": "Setup & Attribution Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "22f9c591-56be-45bf-967f-a2955ce65f9c",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "topic",
+              "name": "topic",
+              "value": "How deep-sea fiber optic cables survive shark bites",
+              "type": "string"
+            },
+            {
+              "id": "duration_sec",
+              "name": "duration_sec",
+              "value": 15,
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "56a6987f-863e-49f1-9ca7-445cdda4a7ad",
+      "name": "Set Short Topic",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        400,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-sonnet-5-6', response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'Return strict JSON with keys voiceover_text (max 220 chars) and kling_video_prompt (cinematic 9:16 vertical 15-second multi-shot prompt with ambient stereo foley).' }, { role: 'user', content: 'Topic: ' + $json.topic } ] }) }}"
+      },
+      "id": "97e7353c-61d8-4e29-ac32-07d22bade27b",
+      "name": "1. Claude Sonnet 5.6 Script & Visual Prompt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = JSON.parse($input.first().json.choices[0].message.content);\nreturn [{ json: content }];"
+      },
+      "id": "cbffe5b4-5fb3-407e-88bd-0736cc43a08d",
+      "name": "Parse Script JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'elevenlabs/text-to-speech-v4-turbo', input: { text: $json.voiceover_text, voice: 'Rachel' } }) }}"
+      },
+      "id": "367764c2-fec7-4cf5-ba5a-6388449a3181",
+      "name": "2. Submit ElevenLabs V4 Turbo TTS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'kling-4.5-preview/text-to-video', input: { prompt: $json.kling_video_prompt, resolution: '1080p', duration: 15, aspect_ratio: '9:16' } }) }}"
+      },
+      "id": "baaac01c-05e4-49dd-9aee-451a1ff44afc",
+      "name": "3. Submit Kling 4.5 Vertical 1080p Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "32912d02-860c-45da-81d4-57a5ed701478",
+      "name": "Wait for TTS",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('2. Submit ElevenLabs V4 Turbo TTS').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        }
+      },
+      "id": "0c52e87a-febd-4b32-b91c-4bd3aa3d82d5",
+      "name": "Poll TTS Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "tts-done",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "59974b95-0d9e-4b6a-90ec-0a2248d4a381",
+      "name": "TTS Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 25,
+        "unit": "seconds"
+      },
+      "id": "b8766b4d-4d29-4098-9a55-f9d19cd684db",
+      "name": "Wait for Kling 4.5",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('3. Submit Kling 4.5 Vertical 1080p Video').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        }
+      },
+      "id": "77c9d109-e6f5-479d-996c-d1a340cc7c14",
+      "name": "Poll Kling 4.5 Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "vid-done",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "f9e233b3-0a62-4786-87d5-26448efc7b0b",
+      "name": "Kling 4.5 Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition"
+      },
+      "id": "21ee3896-15c8-480a-a0d5-722b6abe7c4d",
+      "name": "Merge Audio & Video Outputs",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1960,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Short Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Short Topic": {
+      "main": [
+        [
+          {
+            "node": "1. Claude Sonnet 5.6 Script & Visual Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Claude Sonnet 5.6 Script & Visual Prompt": {
+      "main": [
+        [
+          {
+            "node": "Parse Script JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Script JSON": {
+      "main": [
+        [
+          {
+            "node": "2. Submit ElevenLabs V4 Turbo TTS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "3. Submit Kling 4.5 Vertical 1080p Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Submit ElevenLabs V4 Turbo TTS": {
+      "main": [
+        [
+          {
+            "node": "Wait for TTS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for TTS": {
+      "main": [
+        [
+          {
+            "node": "Poll TTS Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll TTS Status": {
+      "main": [
+        [
+          {
+            "node": "TTS Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TTS Completed?": {
+      "main": [
+        [
+          {
+            "node": "Merge Audio & Video Outputs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for TTS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Submit Kling 4.5 Vertical 1080p Video": {
+      "main": [
+        [
+          {
+            "node": "Wait for Kling 4.5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Kling 4.5": {
+      "main": [
+        [
+          {
+            "node": "Poll Kling 4.5 Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Kling 4.5 Status": {
+      "main": [
+        [
+          {
+            "node": "Kling 4.5 Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kling 4.5 Completed?": {
+      "main": [
+        [
+          {
+            "node": "Merge Audio & Video Outputs",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Wait for Kling 4.5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

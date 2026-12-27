@@ -1,0 +1,257 @@
+{
+  "name": "Meeting Speaker Diarization & Action Minutes: NVIDIA Nemotron 3.5 + Claude Sonnet 5.6 (Kie.ai)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Enterprise Audio Transcription & Speaker Diarization ($0.0015/min)\n- Create your single Kie.ai API key (80 free starter credits): [https://kie.ai/api-key](https://kie.ai/api-key)\n- Audio Transcription hub: [https://kie.ai/market/speech-to-text](https://kie.ai/market/speech-to-text)\n- Pipeline: `nvidia/nemotron-3-5-transcribe` ($0.0015/min with speaker segments & word timestamps included) -> `claude-sonnet-5-6` ($0.80/$4.00 per 1M tokens on `/anthropic/v1/messages`).",
+        "height": 220,
+        "width": 560
+      },
+      "id": "2033b963-e32c-4715-bfc2-8e2efbe73cf4",
+      "name": "Diarization Pipeline Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kie-meeting-minutes",
+        "responseMode": "responseNode"
+      },
+      "id": "fe538454-1d93-41de-8fe3-d73b7c6b7ab5",
+      "name": "Audio Recording Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'nvidia/nemotron-3-5-transcribe', input: { audio_url: $json.body.audio_url, timestamps: true } }) }}"
+      },
+      "id": "1aad4743-2da0-4d7a-9daa-5609045b7d55",
+      "name": "1. Submit Nemotron 3.5 Transcribe ($0.0015/min)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 8,
+        "unit": "seconds"
+      },
+      "id": "f004d68d-0d15-46f6-8bd4-dff147fac0f5",
+      "name": "Wait Transcription",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('1. Submit Nemotron 3.5 Transcribe ($0.0015/min)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        }
+      },
+      "id": "8dd6f483-9da7-416f-93b7-0c169b311291",
+      "name": "Poll Transcription Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "stt-ok",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "fecae611-c22a-4b4e-9d34-9dfeff5eff72",
+      "name": "Transcript Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/anthropic/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-sonnet-5-6', max_tokens: 4096, system: 'You receive a speaker-labeled meeting transcript with timestamps from NVIDIA Nemotron 3.5. Return JSON containing executive_summary, decisions_made[], and action_items[{speaker, task, timestamp_sec}].', messages: [ { role: 'user', content: typeof $json.data.resultJson === 'string' ? $json.data.resultJson : JSON.stringify($json.data.resultJson) } ] }) }}"
+      },
+      "id": "fd23f354-2d4c-4967-aeec-50ee4600f83a",
+      "name": "2. Claude Sonnet 5.6 Speaker Minutes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ meeting_title: $('Audio Recording Webhook').item.json.body.meeting_title || 'Recorded Meeting', minutes: $json.content[0].text }) }}"
+      },
+      "id": "5f148249-54e4-4385-8c9a-819a36bc8002",
+      "name": "Respond With Structured Minutes",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1580,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Audio Recording Webhook": {
+      "main": [
+        [
+          {
+            "node": "1. Submit Nemotron 3.5 Transcribe ($0.0015/min)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Submit Nemotron 3.5 Transcribe ($0.0015/min)": {
+      "main": [
+        [
+          {
+            "node": "Wait Transcription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Transcription": {
+      "main": [
+        [
+          {
+            "node": "Poll Transcription Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Transcription Status": {
+      "main": [
+        [
+          {
+            "node": "Transcript Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcript Ready?": {
+      "main": [
+        [
+          {
+            "node": "2. Claude Sonnet 5.6 Speaker Minutes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Transcription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Claude Sonnet 5.6 Speaker Minutes": {
+      "main": [
+        [
+          {
+            "node": "Respond With Structured Minutes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

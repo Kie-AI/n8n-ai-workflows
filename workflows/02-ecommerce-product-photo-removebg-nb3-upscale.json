@@ -1,0 +1,506 @@
+{
+  "name": "E-Commerce Product Photo Pipeline: Remove BG + Nano Banana 3 Relight + 4K Upscale (Kie.ai)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## E-Commerce Product Photography Automation ($0.045\u2013$0.055 per 4K SKU)\n- Get your API key (80 free credits): [https://kie.ai/api-key](https://kie.ai/api-key)\n- Hub & model benchmarks: [https://kie.ai/market/product-photography](https://kie.ai/market/product-photography)\n- Pipeline: `recraft/remove-background` ($0.005) -> `nano-banana-3` 2K scene relighting ($0.030) -> `kie/image-upscale` 4K 16.78 MP ($0.020) preserving printed label text.",
+        "height": 220,
+        "width": 560
+      },
+      "id": "7e64b48a-34de-40d4-ad60-a75fd1635625",
+      "name": "E-Commerce Pipeline Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kie-product-photo",
+        "responseMode": "responseNode"
+      },
+      "id": "0f77847b-09cc-42ec-b3b3-c6aeafef1229",
+      "name": "SKU Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'recraft/remove-background', input: { image: $json.body.raw_image_url } }) }}"
+      },
+      "id": "94c7fdc4-2122-401d-8f12-fd0e78b61fda",
+      "name": "Step 1: Recraft Remove Background ($0.005)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "7a56aaec-f301-428c-8c83-3d4f99b4f2d2",
+      "name": "Wait Cutout",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        620,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('Step 1: Recraft Remove Background ($0.005)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        }
+      },
+      "id": "db21002f-5622-4c1e-ab13-9e871a89ce96",
+      "name": "Poll Cutout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "cut-ok",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "ab17ec3f-438d-4eb0-8f4c-ed556da5973b",
+      "name": "Cutout Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        980,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'nano-banana-3', input: { prompt: $('SKU Webhook Trigger').item.json.body.scene_prompt || 'Place the exact product from reference on honed travertine stone with soft morning window light and natural contact shadow, preserve all printed label typography', image_input: [ JSON.parse($json.data.resultJson).resultUrls[0] ], resolution: '2K', aspect_ratio: '1:1' } }) }}"
+      },
+      "id": "bf3a370e-639d-43fa-ad2c-bec7330edd8c",
+      "name": "Step 2: Nano Banana 3 Scene Relight ($0.030)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "4fae934d-fd7b-4d24-9b77-799e3c12a1a1",
+      "name": "Wait Relight",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1420,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('Step 2: Nano Banana 3 Scene Relight ($0.030)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        }
+      },
+      "id": "c72ea75a-6e60-4626-924c-40c853a301e0",
+      "name": "Poll Relight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "nb3-ok",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "99c003f6-cbcb-48e8-86e8-6ba9935bf051",
+      "name": "Relight Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'kie/image-upscale', input: { image_url: JSON.parse($json.data.resultJson).resultUrls[0], upscale_factor: '2' } }) }}"
+      },
+      "id": "491bac1e-7a2e-4558-9ab5-2498d3b54739",
+      "name": "Step 3: Kie Image Upscaler 4K ($0.020)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2020,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "ed4b3dc7-4a87-4595-aebc-6dbdc8e0c925",
+      "name": "Wait 4K Upscale",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2220,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('Step 3: Kie Image Upscaler 4K ($0.020)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        }
+      },
+      "id": "3bfe08c7-4702-45cb-8f8d-c5633a1ace77",
+      "name": "Poll 4K Upscale",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "up-ok",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d87592ad-8d3b-4ead-80ff-76e8d4508bce",
+      "name": "4K Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2580,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ sku_id: $('SKU Webhook Trigger').item.json.body.sku_id, cutout_png_url: JSON.parse($('Poll Cutout').item.json.data.resultJson).resultUrls[0], relit_2k_url: JSON.parse($('Poll Relight').item.json.data.resultJson).resultUrls[0], master_4k_url: JSON.parse($json.data.resultJson).resultUrls[0] }) }}"
+      },
+      "id": "ea4eb9f5-74c5-4373-8235-443061a24d07",
+      "name": "Return SKU Assets",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2800,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "SKU Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Step 1: Recraft Remove Background ($0.005)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Step 1: Recraft Remove Background ($0.005)": {
+      "main": [
+        [
+          {
+            "node": "Wait Cutout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Cutout": {
+      "main": [
+        [
+          {
+            "node": "Poll Cutout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Cutout": {
+      "main": [
+        [
+          {
+            "node": "Cutout Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cutout Ready?": {
+      "main": [
+        [
+          {
+            "node": "Step 2: Nano Banana 3 Scene Relight ($0.030)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Cutout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Step 2: Nano Banana 3 Scene Relight ($0.030)": {
+      "main": [
+        [
+          {
+            "node": "Wait Relight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Relight": {
+      "main": [
+        [
+          {
+            "node": "Poll Relight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Relight": {
+      "main": [
+        [
+          {
+            "node": "Relight Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relight Ready?": {
+      "main": [
+        [
+          {
+            "node": "Step 3: Kie Image Upscaler 4K ($0.020)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Relight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Step 3: Kie Image Upscaler 4K ($0.020)": {
+      "main": [
+        [
+          {
+            "node": "Wait 4K Upscale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 4K Upscale": {
+      "main": [
+        [
+          {
+            "node": "Poll 4K Upscale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll 4K Upscale": {
+      "main": [
+        [
+          {
+            "node": "4K Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4K Ready?": {
+      "main": [
+        [
+          {
+            "node": "Return SKU Assets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 4K Upscale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
