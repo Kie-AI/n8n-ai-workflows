@@ -11,6 +11,7 @@ Ready-to-import [n8n](https://n8n.io) v1 workflow templates powered by a single 
 | [`workflows/01-faceless-shorts-sonnet56-tts-kling45.json`](./workflows/01-faceless-shorts-sonnet56-tts-kling45.json) | **Automated Faceless Shorts Pipeline**: Script generation -> Voiceover synthesis -> 9:16 1080p video rendering | `claude-sonnet-5-6` (`/anthropic/v1/messages`) -> `elevenlabs/text-to-speech-v4-turbo` -> `kling-4.5-preview/text-to-video` |
 | [`workflows/02-ecommerce-product-photo-removebg-nb3-upscale.json`](./workflows/02-ecommerce-product-photo-removebg-nb3-upscale.json) | **E-Commerce Product Photography Pipeline**: Background removal -> Studio scene relighting -> 4K upscale | `recraft/remove-background` -> `nano-banana-3` -> `kie/image-upscale` |
 | [`workflows/03-meeting-diarization-nemotron-sonnet56.json`](./workflows/03-meeting-diarization-nemotron-sonnet56.json) | **Meeting Transcription, Speaker Diarization & Structured Minutes** | `nvidia/nemotron-3-5-transcribe` -> `claude-sonnet-5-6` (`/anthropic/v1/messages`) |
+| [`workflows/04-dtc-product-url-to-ugc-video-ads-factory.json`](./workflows/04-dtc-product-url-to-ugc-video-ads-factory.json) | **DTC & AI UGC Video Ad Factory**: Hook script -> Label-locked SKU first frame -> UGC voiceover -> 9:16 synced video + royalty-free ad BGM | `claude-sonnet-5-6` -> `nano-banana-3` -> `google/gemini-3-8-flash-tts` -> `muse/video-2-0` + `ai-music-api/generate` |
 
 ---
 

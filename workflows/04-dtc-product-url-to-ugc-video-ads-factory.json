@@ -1,0 +1,1060 @@
+{
+  "name": "DTC Product to 9:16 AI UGC Video Ads Factory: Claude Sonnet 5.6 + Nano Banana 3 + Muse Video 2.0 & Kie Music API V6 (Kie.ai)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Kie.ai One-Key DTC & AI UGC Video Ad Factory\n1. Create a unified API key at [https://kie.ai/api-key](https://kie.ai/api-key) (includes 80 free testing credits).\n2. Create an n8n **Header Auth** credential (`Authorization: Bearer YOUR_KIE_API_KEY`) and bind it to the HTTP Request nodes.\n3. Open **SKU & Persona Brief** and paste your public HTTPS SKU photo URL into `product_image_url` before clicking **Test Workflow**.\n4. **4-Stage Sequential Polling Pipeline (`executionOrder: v1`)**:\n   - **Stage 1 (`claude-sonnet-5-6`)**: Writes a scroll-stopping 3-second TikTok/Meta hook.\n   - **Stage 2A (`nano-banana-3`)**: Locks real SKU bottle/box label typography onto a 9:16 smartphone first frame (`image_input`) and polls `recordInfo` until `success`.\n   - **Stage 2B (`google/gemini-3-8-flash-tts`)**: Synthesizes conversational UGC voiceover audio and polls `recordInfo` until `success`.\n   - **Stage 3A & 3B (`muse/video-2-0` + `ai-music-api/generate` V6)**: Renders the 9:16 lip-synced product-in-hand video (`~$0.28/ad`) plus royalty-free instrumental ad BGM.",
+        "height": 310,
+        "width": 760
+      },
+      "id": "d1c00001-0001-4000-8000-000000000001",
+      "name": "Setup & Architecture Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        10
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d1c00001-0002-4000-8000-000000000002",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "brand_name",
+              "name": "brand_name",
+              "value": "AuraVita CalmNight Magnesium Gummies",
+              "type": "string"
+            },
+            {
+              "id": "product_image_url",
+              "name": "product_image_url",
+              "value": "<PASTE_YOUR_PUBLIC_HTTPS_SKU_IMAGE_URL>",
+              "type": "string"
+            },
+            {
+              "id": "buyer_persona",
+              "name": "buyer_persona",
+              "value": "Busy parents and professionals aged 40-60 looking for a gentle non-melatonin evening routine",
+              "type": "string"
+            },
+            {
+              "id": "persona_visual_prompt",
+              "name": "persona_visual_prompt",
+              "value": "Unedited candid everyday iPhone front-camera 9:16 vertical still. Relatable 48-year-old American woman in a heather-gray knit sweater in a sunlit kitchen holding the exact amber jar from Reference Image 1 at chest level without fingers covering any label text. Preserve exact bottle shape, logo, and printed English typography from Reference Image 1 verbatim.",
+              "type": "string"
+            },
+            {
+              "id": "bgm_style",
+              "name": "bgm_style",
+              "value": "subtle warm lo-fi acoustic guitar loop, soft kick, 92 BPM, commercial ad background underscore",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "d1c00001-0003-4000-8000-000000000003",
+      "name": "SKU & Persona Brief",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst url = String(item.product_image_url || '').trim();\nif (!/^https?:\\/\\/.+\\..+/i.test(url) || url.includes('<PASTE_') || url.includes('.example/')) {\n  throw new Error('Open the \"SKU & Persona Brief\" node and set product_image_url to a real public HTTPS product photo URL before running this workflow.');\n}\nreturn [{ json: { ...item, product_image_url: url } }];"
+      },
+      "id": "d1c00001-0003-4000-8000-00000000003b",
+      "name": "Validate SKU Image URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/anthropic/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"claude-sonnet-5-6\",\n  \"max_tokens\": 1024,\n  \"stream\": false,\n  \"system\": \"You are a DTC Meta/TikTok creative strategist. Return ONLY a JSON object with keys hook_script (20-25 words natural spoken UGC) and camera_motion.\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Write 1 high-converting 9:16 UGC hook for {{ $json.brand_name }} targeting {{ $json.buyer_persona }}.\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "d1c00001-0004-4000-8000-000000000004",
+      "name": "1. Write Hook Script (Claude Sonnet 5.6)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json?.content?.[0]?.text || '{}';\nconst match = raw.match(/\\{[\\s\\S]*\\}/);\nconst parsed = match ? JSON.parse(match[0]) : { hook_script: 'Two of these tart cherry magnesium gummies thirty minutes before reading changed my entire evening routine.', camera_motion: 'Natural handheld smartphone sway, steady grip keeping the front jar label crisp.' };\nconst brief = $('Validate SKU Image URL').first().json;\nreturn [{ json: { ...brief, ...parsed } }];"
+      },
+      "id": "d1c00001-0005-4000-8000-000000000005",
+      "name": "Parse Hook JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"nano-banana-3\",\n  \"input\": {\n    \"prompt\": {{ JSON.stringify($json.persona_visual_prompt) }},\n    \"image_input\": [{{ JSON.stringify($json.product_image_url) }}],\n    \"aspect_ratio\": \"9:16\",\n    \"output_format\": \"png\"\n  }\n}",
+        "options": {}
+      },
+      "id": "d1c00001-0006-4000-8000-000000000006",
+      "name": "2A. Lock SKU Label First Frame (Nano Banana 3)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "d1c00010-0001-4000-8000-0000000001-01",
+      "name": "Wait First Frame (15s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('2A. Lock SKU Label First Frame (Nano Banana 3)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1c00010-0001-4000-8000-0000000001-02",
+      "name": "Poll First Frame",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0001-4000-8000-0000000001-fail-cond",
+              "leftValue": "={{ $json.data?.state || 'fail' }}",
+              "rightValue": "fail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0001-4000-8000-0000000001-03",
+      "name": "First Frame Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'First Frame task failed on Kie.ai: ' + ($json.data?.failMsg || $json.msg || 'check taskId / API key') }}"
+      },
+      "id": "d1c00010-0001-4000-8000-0000000001-04",
+      "name": "Stop on First Frame Error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0001-4000-8000-0000000001-ok-cond",
+              "leftValue": "={{ $json.data?.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0001-4000-8000-0000000001-05",
+      "name": "First Frame Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"google/gemini-3-8-flash-tts\",\n  \"input\": {\n    \"model\": \"gemini-3.8-flash-tts\",\n    \"dialogue_mode\": \"single\",\n    \"temperature\": 1,\n    \"speakers\": [{ \"speaker_id\": \"Speaker 1\", \"voice_name\": \"Zubenelgenubi\" }],\n    \"dialogue_turns\": [\n      {\n        \"speaker_id\": \"Speaker 1\",\n        \"style\": \"Warm conversational everyday American buyer sharing an honest smartphone product tip\",\n        \"text\": {{ JSON.stringify($('Parse Hook JSON').first().json.hook_script) }}\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "id": "d1c00001-0007-4000-8000-000000000007",
+      "name": "2B. Synthesize UGC Voiceover (Gemini 3.8 Flash TTS)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "d1c00010-0002-4000-8000-0000000002-01",
+      "name": "Wait Voiceover (5s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2440,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('2B. Synthesize UGC Voiceover (Gemini 3.8 Flash TTS)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1c00010-0002-4000-8000-0000000002-02",
+      "name": "Poll Voiceover",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0002-4000-8000-0000000002-fail-cond",
+              "leftValue": "={{ $json.data?.state || 'fail' }}",
+              "rightValue": "fail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0002-4000-8000-0000000002-03",
+      "name": "Voiceover Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2840,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Voiceover task failed on Kie.ai: ' + ($json.data?.failMsg || $json.msg || 'check taskId / API key') }}"
+      },
+      "id": "d1c00010-0002-4000-8000-0000000002-04",
+      "name": "Stop on Voiceover Error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0002-4000-8000-0000000002-ok-cond",
+              "leftValue": "={{ $json.data?.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0002-4000-8000-0000000002-05",
+      "name": "Voiceover Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3040,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const extractFirstUrl = (rec, label) => {\n  const parsed = rec?.data?.resultJson ? JSON.parse(rec.data.resultJson) : (rec?.data?.response || {});\n  const arr = parsed?.resultUrls || parsed?.result_urls || parsed?.data?.result_urls || [];\n  const url = arr[0] || parsed?.audio_url || '';\n  if (!url) throw new Error(`Missing output URL from ${label}: ` + JSON.stringify(rec?.data || rec));\n  return url;\n};\nconst firstFrameUrl = extractFirstUrl($('Poll First Frame').first().json, 'Nano Banana 3');\nconst voiceoverUrl = extractFirstUrl($('Poll Voiceover').first().json, 'Gemini 3.8 Flash TTS');\nconst hook = $('Parse Hook JSON').first().json;\nreturn [{ json: { ...hook, firstFrameUrl, voiceoverUrl } }];"
+      },
+      "id": "d1c00001-0011-4000-8000-000000000011",
+      "name": "Assemble Multimodal Inputs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3260,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"muse/video-2-0\",\n  \"input\": {\n    \"duration\": 8,\n    \"ratio\": \"9:16\",\n    \"resolution\": \"720p\",\n    \"reference_images\": [{{ JSON.stringify($json.firstFrameUrl) }}],\n    \"reference_audios\": [{{ JSON.stringify($json.voiceoverUrl) }}],\n    \"prompt\": {{ JSON.stringify('Use @Image1 as the exact first frame. Copy the audio from @Audio1 unchanged from frame 1 with exact lip-sync. ' + $json.camera_motion) }}\n  }\n}",
+        "options": {}
+      },
+      "id": "d1c00001-0012-4000-8000-000000000012",
+      "name": "3A. Render 9:16 Synced UGC Ad (Muse Video 2.0)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3500,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "id": "d1c00010-0003-4000-8000-0000000003-01",
+      "name": "Wait Video Render (20s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3720,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('3A. Render 9:16 Synced UGC Ad (Muse Video 2.0)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1c00010-0003-4000-8000-0000000003-02",
+      "name": "Poll Video Render",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3920,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0003-4000-8000-0000000003-fail-cond",
+              "leftValue": "={{ $json.data?.state || 'fail' }}",
+              "rightValue": "fail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0003-4000-8000-0000000003-03",
+      "name": "Video Render Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4120,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Video Render task failed on Kie.ai: ' + ($json.data?.failMsg || $json.msg || 'check taskId / API key') }}"
+      },
+      "id": "d1c00010-0003-4000-8000-0000000003-04",
+      "name": "Stop on Video Render Error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        4320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0003-4000-8000-0000000003-ok-cond",
+              "leftValue": "={{ $json.data?.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0003-4000-8000-0000000003-05",
+      "name": "Video Render Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4320,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"ai-music-api/generate\",\n  \"input\": {\n    \"custom_mode\": true,\n    \"instrumental\": true,\n    \"model\": \"V6\",\n    \"title\": \"DTC Ad Underscore\",\n    \"style\": {{ JSON.stringify($('Assemble Multimodal Inputs').first().json.bgm_style) }},\n    \"lyrics\": \"\"\n  }\n}",
+        "options": {}
+      },
+      "id": "d1c00001-0013-4000-8000-000000000013",
+      "name": "3B. Generate Royalty-Free Ad BGM (Kie Music API V6)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4540,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "d1c00010-0004-4000-8000-0000000004-01",
+      "name": "Wait Ad BGM (15s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4760,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('3B. Generate Royalty-Free Ad BGM (Kie Music API V6)').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n-kie-template/1.0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1c00010-0004-4000-8000-0000000004-02",
+      "name": "Poll Ad BGM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4960,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0004-4000-8000-0000000004-fail-cond",
+              "leftValue": "={{ $json.data?.state || 'fail' }}",
+              "rightValue": "fail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0004-4000-8000-0000000004-03",
+      "name": "Ad BGM Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5160,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Ad BGM task failed on Kie.ai: ' + ($json.data?.failMsg || $json.msg || 'check taskId / API key') }}"
+      },
+      "id": "d1c00010-0004-4000-8000-0000000004-04",
+      "name": "Stop on Ad BGM Error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        5360,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "d1c00010-0004-4000-8000-0000000004-ok-cond",
+              "leftValue": "={{ $json.data?.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "d1c00010-0004-4000-8000-0000000004-05",
+      "name": "Ad BGM Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5360,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const extractUrls = (rec) => {\n  const parsed = rec?.data?.resultJson ? JSON.parse(rec.data.resultJson) : (rec?.data?.response || {});\n  if (Array.isArray(parsed?.sunoData)) {\n    return parsed.sunoData.map((t) => t.audio_url || t.stream_audio_url).filter(Boolean);\n  }\n  return parsed?.resultUrls || parsed?.result_urls || parsed?.data?.result_urls || [];\n};\nconst inputs = $('Assemble Multimodal Inputs').first().json;\nconst videoUrls = extractUrls($('Poll Video Render').first().json);\nif (!videoUrls[0]) throw new Error('Missing final MP4 URL from Muse Video 2.0 recordInfo response.');\nconst bgmUrls = extractUrls($('Poll Ad BGM').first().json);\nreturn [{\n  json: {\n    brand_name: inputs.brand_name,\n    hook_script: inputs.hook_script,\n    camera_motion: inputs.camera_motion,\n    first_frame_url: inputs.firstFrameUrl,\n    voiceover_url: inputs.voiceoverUrl,\n    video_mp4_url: videoUrls[0],\n    bgm_audio_urls: bgmUrls,\n  }\n}];"
+      },
+      "id": "d1c00001-0014-4000-8000-000000000014",
+      "name": "Assemble Final Ad Pack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5580,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "SKU & Persona Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SKU & Persona Brief": {
+      "main": [
+        [
+          {
+            "node": "Validate SKU Image URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate SKU Image URL": {
+      "main": [
+        [
+          {
+            "node": "1. Write Hook Script (Claude Sonnet 5.6)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Write Hook Script (Claude Sonnet 5.6)": {
+      "main": [
+        [
+          {
+            "node": "Parse Hook JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Hook JSON": {
+      "main": [
+        [
+          {
+            "node": "2A. Lock SKU Label First Frame (Nano Banana 3)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2A. Lock SKU Label First Frame (Nano Banana 3)": {
+      "main": [
+        [
+          {
+            "node": "Wait First Frame (15s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait First Frame (15s)": {
+      "main": [
+        [
+          {
+            "node": "Poll First Frame",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll First Frame": {
+      "main": [
+        [
+          {
+            "node": "First Frame Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First Frame Failed?": {
+      "main": [
+        [
+          {
+            "node": "Stop on First Frame Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "First Frame Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First Frame Ready?": {
+      "main": [
+        [
+          {
+            "node": "2B. Synthesize UGC Voiceover (Gemini 3.8 Flash TTS)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait First Frame (15s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2B. Synthesize UGC Voiceover (Gemini 3.8 Flash TTS)": {
+      "main": [
+        [
+          {
+            "node": "Wait Voiceover (5s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Voiceover (5s)": {
+      "main": [
+        [
+          {
+            "node": "Poll Voiceover",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Voiceover": {
+      "main": [
+        [
+          {
+            "node": "Voiceover Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voiceover Failed?": {
+      "main": [
+        [
+          {
+            "node": "Stop on Voiceover Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Voiceover Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voiceover Ready?": {
+      "main": [
+        [
+          {
+            "node": "Assemble Multimodal Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Voiceover (5s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Multimodal Inputs": {
+      "main": [
+        [
+          {
+            "node": "3A. Render 9:16 Synced UGC Ad (Muse Video 2.0)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3A. Render 9:16 Synced UGC Ad (Muse Video 2.0)": {
+      "main": [
+        [
+          {
+            "node": "Wait Video Render (20s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Video Render (20s)": {
+      "main": [
+        [
+          {
+            "node": "Poll Video Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Video Render": {
+      "main": [
+        [
+          {
+            "node": "Video Render Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Render Failed?": {
+      "main": [
+        [
+          {
+            "node": "Stop on Video Render Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Video Render Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Render Ready?": {
+      "main": [
+        [
+          {
+            "node": "3B. Generate Royalty-Free Ad BGM (Kie Music API V6)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Video Render (20s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3B. Generate Royalty-Free Ad BGM (Kie Music API V6)": {
+      "main": [
+        [
+          {
+            "node": "Wait Ad BGM (15s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Ad BGM (15s)": {
+      "main": [
+        [
+          {
+            "node": "Poll Ad BGM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Ad BGM": {
+      "main": [
+        [
+          {
+            "node": "Ad BGM Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ad BGM Failed?": {
+      "main": [
+        [
+          {
+            "node": "Stop on Ad BGM Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ad BGM Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ad BGM Ready?": {
+      "main": [
+        [
+          {
+            "node": "Assemble Final Ad Pack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Ad BGM (15s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
