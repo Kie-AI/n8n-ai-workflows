@@ -1,0 +1,155 @@
+{
+  "name": "05 - Telegram Multimodal AI Bot (Video, Image & Music via Kie.ai)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"]
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Telegram Message Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = ($input.first().json.message?.text || '').trim();\nconst chatId = $input.first().json.message?.chat?.id;\nlet model = 'nano-banana-3';\nlet input = { prompt: text || 'Studio portrait, soft lighting', aspect_ratio: '9:16', output_format: 'png' };\nif (text.startsWith('/video ')) {\n  model = 'muse/video-2-0';\n  input = { prompt: text.slice(7).trim(), aspect_ratio: '9:16', duration: 8, resolution: '720p' };\n} else if (text.startsWith('/music ')) {\n  model = 'ai-music-api/generate';\n  input = { model: 'V6', custom_mode: false, instrumental: false, prompt: text.slice(7).trim() };\n} else if (text.startsWith('/image ')) {\n  model = 'nano-banana-3';\n  input = { prompt: text.slice(7).trim(), aspect_ratio: '9:16', output_format: 'png' };\n}\nreturn [{ json: { chatId, model, payload: { model, input } } }];"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Route Command (/video, /image, /music)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Kie.ai Create Async Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Wait 15s Poll Interval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('Kie.ai Create Async Task').item.json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Kie.ai Poll Task Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-terminal-success",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-terminal-fail",
+              "leftValue": "={{ $json.data.state }}",
+              "rightValue": "fail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Is Task Terminal (success or fail)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1420, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const chatId = $('Route Command (/video, /image, /music)').first().json.chatId;\nconst data = $input.first().json.data || {};\nif (data.state === 'fail') {\n  return [{ json: { chatId, replyText: `Generation failed ($0.00 charged by Kie.ai): ${data.failMsg || 'upstream error'}` } }];\n}\nlet parsed = {};\ntry { parsed = JSON.parse(data.resultJson || '{}'); } catch {}\nconst urls = [];\nif (Array.isArray(parsed.resultUrls)) urls.push(...parsed.resultUrls);\nconst scan = (obj) => {\n  if (!obj || typeof obj !== 'object') return;\n  for (const v of Object.values(obj)) {\n    if (Array.isArray(v)) {\n      for (const item of v) {\n        const u = item && typeof item === 'object' ? (item.audio_url || item.audioUrl || item.video_url || item.image_url || item.stream_audio_url) : null;\n        if (typeof u === 'string' && u.startsWith('http') && !urls.includes(u)) urls.push(u);\n      }\n    } else if (v && typeof v === 'object') {\n      scan(v);\n    }\n  }\n};\nscan(parsed);\nreturn [{ json: { chatId, replyText: `Ready! Output:\\n${urls.join('\\n') || 'Completed'}` } }];"
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Format Media or Fail Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1660, 220]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.replyText }}",
+        "additionalFields": {}
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Send Result to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1900, 220]
+    }
+  ],
+  "connections": {
+    "Telegram Message Trigger": {
+      "main": [[{ "node": "Route Command (/video, /image, /music)", "type": "main", "index": 0 }]]
+    },
+    "Route Command (/video, /image, /music)": {
+      "main": [[{ "node": "Kie.ai Create Async Task", "type": "main", "index": 0 }]]
+    },
+    "Kie.ai Create Async Task": {
+      "main": [[{ "node": "Wait 15s Poll Interval", "type": "main", "index": 0 }]]
+    },
+    "Wait 15s Poll Interval": {
+      "main": [[{ "node": "Kie.ai Poll Task Status", "type": "main", "index": 0 }]]
+    },
+    "Kie.ai Poll Task Status": {
+      "main": [[{ "node": "Is Task Terminal (success or fail)?", "type": "main", "index": 0 }]]
+    },
+    "Is Task Terminal (success or fail)?": {
+      "main": [
+        [{ "node": "Format Media or Fail Reply", "type": "main", "index": 0 }],
+        [{ "node": "Wait 15s Poll Interval", "type": "main", "index": 0 }]
+      ]
+    },
+    "Format Media or Fail Reply": {
+      "main": [[{ "node": "Send Result to Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
