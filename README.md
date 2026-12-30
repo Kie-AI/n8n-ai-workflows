@@ -13,6 +13,7 @@ Ready-to-import [n8n](https://n8n.io) v1 workflow templates powered by a single 
 | [`workflows/03-meeting-diarization-nemotron-sonnet56.json`](./workflows/03-meeting-diarization-nemotron-sonnet56.json) | **Meeting Transcription, Speaker Diarization & Structured Minutes** | `nvidia/nemotron-3-5-transcribe` -> `claude-sonnet-5-6` (`/anthropic/v1/messages`) |
 | [`workflows/04-dtc-product-url-to-ugc-video-ads-factory.json`](./workflows/04-dtc-product-url-to-ugc-video-ads-factory.json) | **DTC & AI UGC Video Ad Factory**: Hook script -> Label-locked SKU first frame -> UGC voiceover -> 9:16 synced video + royalty-free ad BGM | `claude-sonnet-5-6` -> `nano-banana-3` -> `google/gemini-3-8-flash-tts` -> `muse/video-2-0` + `ai-music-api/generate` |
 | [`workflows/05-telegram-bot-multimodal-kie-stars.json`](./workflows/05-telegram-bot-multimodal-kie-stars.json) | **Telegram Multimodal Bot & Stars Billing**: Telegram Webhook + Stars (`XTR`) checkout -> unified video, image, avatar, music & LLM routing | `muse/video-2-0`, `nano-banana-3`, `omnihuman-2-0`, `ai-music-api/generate`, `claude-sonnet-5-6` |
+| [`workflows/06-supabase-edge-kie-async-webhook-bridge.json`](./workflows/06-supabase-edge-kie-async-webhook-bridge.json) | **Supabase & Lovable Timeout-Free Async Bridge**: Instant `202 Accepted` dispatch + background `recordInfo` fallback with explicit `success` & `$0.00 fail` refund branches | `muse/video-2-0`, `kling-4.5-preview/draft-to-video`, `nano-banana-3`, `omnihuman-2-0`, `ai-music-api/generate` |
 
 ---
 

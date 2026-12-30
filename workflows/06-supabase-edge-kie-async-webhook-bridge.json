@@ -1,0 +1,898 @@
+{
+  "name": "06 - Supabase & Lovable Timeout-Free Async Kie.ai Webhook & Fallback Bridge",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kie-supabase-dispatch",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b101",
+      "name": "1. App Dispatch Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        140,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-auth",
+              "leftValue": "={{ $json.headers['x-bridge-secret'] || '' }}",
+              "rightValue": "={{ $env.BRIDGE_WEBHOOK_SECRET }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c-auth-nonempty",
+              "leftValue": "={{ Boolean($env.BRIDGE_WEBHOOK_SECRET) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b101a",
+      "name": "1a. Verify Bridge Secret Header",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        360,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"UNAUTHORIZED_BRIDGE_SECRET\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "b101b",
+      "name": "1b. Reject 401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        580,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-req-fields",
+              "leftValue": "={{ Boolean($json.body?.userId && String($json.body?.clientRequestId || '').trim() && ($json.body?.input || String($json.body?.prompt || '').trim())) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b101c",
+      "name": "1c. Validate Required Payload Fields",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        580,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"MISSING_USER_ID_CLIENT_REQUEST_ID_OR_INPUT\"}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "b101d",
+      "name": "1d. Reject 400 Invalid Payload",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/reserve_kie_job_credits",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_user_id\": {{ JSON.stringify($json.body.userId) }},\n  \"p_client_request_id\": {{ JSON.stringify(String($json.body.clientRequestId).trim()) }},\n  \"p_preset_id\": {{ JSON.stringify($json.body.presetId || 'video-muse-8s') }},\n  \"p_kie_model\": {{ JSON.stringify($json.body.model || 'muse/video-2-0') }},\n  \"p_credit_cost\": {{ Number($json.body.creditCost ?? 24) }},\n  \"p_input_payload\": {{ JSON.stringify($json.body.input || { prompt: String($json.body.prompt).trim() }) }}\n}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "id": "b102a",
+      "name": "2a. Reserve Credits & Create Job Row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-rsv-ok",
+              "leftValue": "={{ Boolean(Array.isArray($json) ? $json[0]?.job_id : $json?.job_id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b102a1",
+      "name": "2a1. Did Credit Reservation Succeed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"error\": {{ JSON.stringify($json.message || $json.error || 'RESERVE_CREDITS_FAILED') }}\n}",
+        "options": {
+          "responseCode": 402
+        }
+      },
+      "id": "b102a2",
+      "name": "2a2. Return 402 Insufficient Credits",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-dup",
+              "leftValue": "={{ Array.isArray($json) ? Boolean($json[0]?.is_duplicate) : Boolean($json.is_duplicate) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b102b",
+      "name": "2b. Is Duplicate Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"duplicate\": true,\n  \"jobId\": {{ JSON.stringify(Array.isArray($json) ? $json[0].job_id : $json.job_id) }},\n  \"status\": {{ JSON.stringify(Array.isArray($json) ? $json[0].job_status : $json.job_status) }},\n  \"kieTaskId\": {{ JSON.stringify(Array.isArray($json) ? $json[0].existing_kie_task_id : $json.existing_kie_task_id) }}\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b102c",
+      "name": "2c. Return Existing Job (Idempotent)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.KIE_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": {{ JSON.stringify($node['1. App Dispatch Webhook'].json.body.model || 'muse/video-2-0') }},\n  \"callBackUrl\": {{ JSON.stringify($env.SUPABASE_URL.replace(/\\/+$/, '') + '/functions/v1/kie-webhook') }},\n  \"input\": {{ JSON.stringify($node['1. App Dispatch Webhook'].json.body.input || { prompt: String($node['1. App Dispatch Webhook'].json.body.prompt).trim() }) }}\n}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "id": "b102",
+      "name": "2d. Submit Kie.ai Async Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-create-ok",
+              "leftValue": "={{ Number($json.code) === 200 && Boolean($json.data?.taskId) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b102e",
+      "name": "2e. Did createTask Return code=200?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/settle_kie_job_terminal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_job_id\": {{ JSON.stringify(Array.isArray($node['2a. Reserve Credits & Create Job Row'].json) ? $node['2a. Reserve Credits & Create Job Row'].json[0].job_id : $node['2a. Reserve Credits & Create Job Row'].json.job_id) }},\n  \"p_kie_task_id\": null,\n  \"p_terminal_status\": \"fail\",\n  \"p_result_urls\": [],\n  \"p_result_object\": null,\n  \"p_fail_code\": {{ JSON.stringify(String($json.code || 'DISPATCH_REJECTED')) }},\n  \"p_fail_msg\": {{ JSON.stringify($json.msg || $json.message || 'createTask rejected ($0.00 charged, credits refunded)') }}\n}",
+        "options": {}
+      },
+      "id": "b102f",
+      "name": "2f. Refund Credits on Sync Reject",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1900,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"accepted\": false,\n  \"refunded\": true,\n  \"jobId\": {{ JSON.stringify(Array.isArray($node['2a. Reserve Credits & Create Job Row'].json) ? $node['2a. Reserve Credits & Create Job Row'].json[0].job_id : $node['2a. Reserve Credits & Create Job Row'].json.job_id) }},\n  \"error\": {{ JSON.stringify($node['2d. Submit Kie.ai Async Task'].json.msg || $node['2d. Submit Kie.ai Async Task'].json.message || 'createTask business error') }}\n}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "b102g",
+      "name": "2g. Return 502 Dispatch Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2120,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/kie_generation_jobs?id=eq.{{ Array.isArray($node['2a. Reserve Credits & Create Job Row'].json) ? $node['2a. Reserve Credits & Create Job Row'].json[0].job_id : $node['2a. Reserve Credits & Create Job Row'].json.job_id }}&credit_settled=eq.false",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"kie_task_id\": {{ JSON.stringify($node['2d. Submit Kie.ai Async Task'].json.data.taskId) }},\n  \"status\": \"queued\"\n}",
+        "options": {}
+      },
+      "id": "b102h",
+      "name": "2h. Bind kie_task_id in Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1900,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"accepted\": true,\n  \"jobId\": {{ JSON.stringify(Array.isArray($node['2a. Reserve Credits & Create Job Row'].json) ? $node['2a. Reserve Credits & Create Job Row'].json[0].job_id : $node['2a. Reserve Credits & Create Job Row'].json.job_id) }},\n  \"kieTaskId\": {{ JSON.stringify($node['2d. Submit Kie.ai Async Task'].json.data.taskId) }},\n  \"status\": \"queued\"\n}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "b103",
+      "name": "3. Return 202 Immediately (<300ms)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2140,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// $runIndex is 0-indexed per execution of this node in the active n8n workflow run (survives HTTP Request payload replacement in Node 5)\nconst attempt = (typeof $runIndex === 'number' ? $runIndex : 0) + 1;\nreturn [{ json: { _pollAttempt: attempt } }];"
+      },
+      "id": "b103a",
+      "name": "3a. Increment Poll Attempt Counter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 12,
+        "unit": "seconds"
+      },
+      "id": "b104",
+      "name": "4. Background Fallback Wait 12s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2360,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ encodeURIComponent($node['2d. Submit Kie.ai Async Task'].json.data.taskId) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.KIE_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "id": "b105",
+      "name": "5. Query Authoritative recordInfo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2580,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-success",
+              "leftValue": "={{ $json.data?.state }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b106",
+      "name": "6. Is Task Success?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-fail",
+              "leftValue": "={{ $json.data?.state }}",
+              "rightValue": "fail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b107",
+      "name": "7. Is Task Terminal Fail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3020,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-cap",
+              "leftValue": "={{ Number($node['3a. Increment Poll Attempt Counter'].json._pollAttempt) < 60 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b107a",
+      "name": "7a. Under Max 60 Polls (12m)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3240,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json.data || {};\nlet parsed = d.response || {};\nif (!d.response && typeof d.resultJson === 'string') {\n  try { parsed = JSON.parse(d.resultJson); } catch {}\n}\nconst urls = [];\nfor (const u of (parsed.resultUrls || [])) { if (u && !urls.includes(u)) urls.push(u); }\nfor (const item of (parsed.data || [])) {\n  for (const k of ['audio_url', 'stream_audio_url', 'video_url', 'image_url']) {\n    if (item?.[k] && !urls.includes(item[k])) urls.push(item[k]);\n  }\n}\nreturn [{ json: { taskId: d.taskId, status: 'success', resultUrls: urls, resultObject: parsed } }];"
+      },
+      "id": "b108",
+      "name": "8. Normalize Multimodal Outputs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3020,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/settle_kie_job_terminal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_job_id\": {{ JSON.stringify(Array.isArray($node['2a. Reserve Credits & Create Job Row'].json) ? $node['2a. Reserve Credits & Create Job Row'].json[0].job_id : $node['2a. Reserve Credits & Create Job Row'].json.job_id) }},\n  \"p_kie_task_id\": {{ JSON.stringify($json.taskId) }},\n  \"p_terminal_status\": \"success\",\n  \"p_result_urls\": {{ JSON.stringify($json.resultUrls) }},\n  \"p_result_object\": {{ JSON.stringify($json.resultObject) }},\n  \"p_fail_code\": null,\n  \"p_fail_msg\": null\n}",
+        "options": {}
+      },
+      "id": "b109",
+      "name": "9. Settle Success in Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3260,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/settle_kie_job_terminal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_job_id\": {{ JSON.stringify(Array.isArray($node['2a. Reserve Credits & Create Job Row'].json) ? $node['2a. Reserve Credits & Create Job Row'].json[0].job_id : $node['2a. Reserve Credits & Create Job Row'].json.job_id) }},\n  \"p_kie_task_id\": {{ JSON.stringify($json.data?.taskId) }},\n  \"p_terminal_status\": \"fail\",\n  \"p_result_urls\": [],\n  \"p_result_object\": null,\n  \"p_fail_code\": {{ JSON.stringify($json.data?.failCode || 'UPSTREAM_FAIL') }},\n  \"p_fail_msg\": {{ JSON.stringify($json.data?.failMsg || 'Failed upstream ($0.00 charged, credits refunded)') }}\n}",
+        "options": {}
+      },
+      "id": "b110",
+      "name": "10. Settle Fail & Auto-Refund Credits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3260,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "1. App Dispatch Webhook": {
+      "main": [
+        [
+          {
+            "node": "1a. Verify Bridge Secret Header",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1a. Verify Bridge Secret Header": {
+      "main": [
+        [
+          {
+            "node": "1c. Validate Required Payload Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "1b. Reject 401 Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1c. Validate Required Payload Fields": {
+      "main": [
+        [
+          {
+            "node": "2a. Reserve Credits & Create Job Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "1d. Reject 400 Invalid Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2a. Reserve Credits & Create Job Row": {
+      "main": [
+        [
+          {
+            "node": "2a1. Did Credit Reservation Succeed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2a1. Did Credit Reservation Succeed?": {
+      "main": [
+        [
+          {
+            "node": "2b. Is Duplicate Request?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2a2. Return 402 Insufficient Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2b. Is Duplicate Request?": {
+      "main": [
+        [
+          {
+            "node": "2c. Return Existing Job (Idempotent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2d. Submit Kie.ai Async Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2d. Submit Kie.ai Async Task": {
+      "main": [
+        [
+          {
+            "node": "2e. Did createTask Return code=200?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2e. Did createTask Return code=200?": {
+      "main": [
+        [
+          {
+            "node": "2h. Bind kie_task_id in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2f. Refund Credits on Sync Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2f. Refund Credits on Sync Reject": {
+      "main": [
+        [
+          {
+            "node": "2g. Return 502 Dispatch Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2h. Bind kie_task_id in Supabase": {
+      "main": [
+        [
+          {
+            "node": "3. Return 202 Immediately (<300ms)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "3a. Increment Poll Attempt Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3a. Increment Poll Attempt Counter": {
+      "main": [
+        [
+          {
+            "node": "4. Background Fallback Wait 12s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Background Fallback Wait 12s": {
+      "main": [
+        [
+          {
+            "node": "5. Query Authoritative recordInfo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Query Authoritative recordInfo": {
+      "main": [
+        [
+          {
+            "node": "6. Is Task Success?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Is Task Success?": {
+      "main": [
+        [
+          {
+            "node": "8. Normalize Multimodal Outputs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "7. Is Task Terminal Fail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Is Task Terminal Fail?": {
+      "main": [
+        [
+          {
+            "node": "10. Settle Fail & Auto-Refund Credits",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "7a. Under Max 60 Polls (12m)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7a. Under Max 60 Polls (12m)?": {
+      "main": [
+        [
+          {
+            "node": "3a. Increment Poll Attempt Counter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "8. Normalize Multimodal Outputs": {
+      "main": [
+        [
+          {
+            "node": "9. Settle Success in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
